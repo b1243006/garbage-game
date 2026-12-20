@@ -3,7 +3,7 @@
 垃圾車只停一下，你分得完嗎？一個 3D 網頁小遊戲：在巷口把手上的垃圾**拆開來**，一個部件一個部件丟到對的地方。丟錯了，清潔隊大哥會告訴你正確做法、原文和出處；不知道怎麼丟，可以直接「問大哥」，或拍照問。
 
 - 🎮 遊戲：https://b1243006.github.io/garbage-game/
-- 💬 問清潔隊大哥（聊天機器人）：https://garbage-bot.onrender.com/ （原始碼：[garbage-bot](https://github.com/b1243006/garbage-bot)）
+- 💬 問清潔隊大哥（聊天機器人）：https://garbage-bot-6fqb.onrender.com/ （原始碼：[garbage-bot](https://github.com/b1243006/garbage-bot)）
 - 📖 資料來源：[垃圾分類小百科](https://b1243006.github.io/garbage-wiki/)（第九週）、[垃圾分類 LLM Wiki](https://github.com/b1243006/garbage-llm-wiki)（第十週）
 
 ![遊戲畫面](tests/shots/weekday-play.jpg)
