@@ -546,7 +546,12 @@ body.in-room #minimap { opacity: .45; }
   .dialog { bottom: calc(4px + var(--sa-b)); padding: 8px 10px; }
   .dlg-text { min-height: 2em; font-size: 14.5px; }
   body.talking #hand, body.talking .act-btn { visibility: hidden; }
-  .free-help { top: calc(60px + var(--sa-t)); }
+  /* 第一次玩的「怎麼操作」：放在提示的下面。原本貼在最上面，會蓋住倒數計時的下半和提示（實機截圖才看到） */
+  .free-help { top: calc(150px + var(--sa-t)); }
+  /* 手機：再往右靠，中間留給角色，才看得到自己在動 */
+  @media (hover: none), (pointer: coarse) {
+    .free-help { left: auto; right: calc(104px + var(--sa-r)); transform: none; }
+  }
 }
 @media (max-width: 380px) {
   .tbtn { font-size: 11px; white-space: nowrap; letter-spacing: -.02em; }
