@@ -289,7 +289,7 @@ async function freeLayout(browser, base, size, touch, name) {
   const page = await open(browser, base, "seed=7&mode=free", size, touch);
   const S = () => page.evaluate(() => window.__game.free.state());
   const measure = () => page.evaluate(([W, H]) => {
-    const ids = ["hud-level", "hud-timer", "hud-right", "hand", "say", "guide", "quests", "chat-fab", "prompt", "btn-act", "btn-swap", "toast"];
+    const ids = ["hud-level", "hud-timer", "hud-right", "hand", "say", "guide", "quests", "chat-fab", "prompt", "btn-act", "btn-swap", "toast", "free-help"];
     const boxes = ids.map((id) => {
       const e = document.getElementById(id); const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
       const shown = r.width > 0 && cs.visibility !== "hidden" && cs.display !== "none" && (id !== "toast" || e.classList.contains("show"));
@@ -305,11 +305,18 @@ async function freeLayout(browser, base, size, touch, name) {
     return [...new Set(bad)];
   }, [size.width, size.height]);
   await step(page, 0.4);
+  // 剛開始：第一次玩會有一張「怎麼操作」的卡片，站在東西旁邊還會同時有提示。這張卡不能蓋到別的東西
+  await page.evaluate(() => { const f = window.__game.free; const k = f.state().pickups.find((q) => !q.shop); f.teleport(k.x - 0.6, k.z + 0.3); });
+  await step(page, 0.3);
+  await page.waitForTimeout(350);
+  const first = await page.evaluate(() => ({ help: !document.getElementById("free-help").hidden, prompt: !document.getElementById("prompt").hidden }));
+  const bad = (await measure()).map((x) => `剛開始：${x}`);
+  if (!(first.help && first.prompt)) bad.push(`剛開始：沒有擺出要量的狀態 ${JSON.stringify(first)}`);
   await page.evaluate(() => { const f = window.__game.free; f.endHint(); const k = f.state().pickups.find((q) => !q.shop); f.teleport(k.x - 1, k.z + 0.3); });
   await step(page, 0.3);
   await page.waitForTimeout(300);
   await layoutShot(page, `free-${name}`);
-  const bad = (await measure()).map((x) => `平常：${x}`);
+  bad.push(...(await measure()).map((x) => `平常：${x}`));
   // 新手任務不管哪一種版面，都要看得到「現在要做的那一個」寫了什麼（電腦是清單裡框起來那一項，手機是那一條上的字）
   const goal = await page.evaluate(() => {
     const seen = (e) => { if (!e) return false; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 30 && r.height > 8 && cs.visibility !== "hidden" && cs.display !== "none" && e.textContent.trim().length > 3 && [...e.querySelectorAll("*")].every((c) => getComputedStyle(c).display !== "none" || c.id === "guide-hint"); };
