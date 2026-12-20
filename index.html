@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="分類挑戰">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>清潔隊大哥的分類挑戰</title>
+<meta name="description" content="垃圾車只停一下，你分得完嗎？3D 垃圾分類遊戲，每個答案都附原文出處，不會的還可以問清潔隊大哥。">
+<meta name="theme-color" content="#17324D">
+<meta property="og:title" content="清潔隊大哥的分類挑戰">
+<meta property="og:description" content="垃圾車只停一下，你分得完嗎？3D 垃圾分類遊戲，每個答案都有出處。">
+<meta property="og:image" content="assets/img/cover.jpg">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="preload" href="assets/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="scene" aria-label="3D 巷口場景"></canvas>
+<div id="vignette" aria-hidden="true"></div>
+
+<!-- 讀取中 -->
+<div id="loading" class="overlay">
+  <div class="loading-card">
+    <img src="assets/img/dage-ok.jpg" alt="">
+    <p class="display">垃圾車發動中</p>
+    <div class="loading-bar"><i></i></div>
+  </div>
+</div>
+<div id="error" class="overlay" hidden><div class="panel error-card"><img src="assets/img/dage-think.jpg" alt=""><p id="error-text"></p></div></div>
+
+<!-- 開始畫面：左邊標題和選單，右邊留給巷口的垃圾車 -->
+<section id="screen-wiki" class="screen dim top" role="dialog" aria-modal="true" aria-labelledby="wiki-title" hidden>
+  <div class="sheet panel wiki">
+    <div class="sheet-head wiki-head">
+      <button id="wiki-back" class="btn quiet small" type="button" hidden>上一頁</button>
+      <h2 id="wiki-title" class="display">垃圾分類小百科</h2>
+      <button id="wiki-close" class="btn small" type="button">關閉</button>
+    </div>
+    <div id="wiki-body" class="wiki-body"></div>
+  </div>
+</section>
+<section id="screen-settings" class="screen dim top" role="dialog" aria-modal="true" aria-label="設定" hidden>
+  <div class="panel settings">
+    <div class="sheet-head"><h2 class="display">設定</h2><button id="set-close" class="btn small" type="button">關閉</button></div>
+    <div class="set-list">
+      <div class="set-row"><span>聲音</span><div id="set-sound" class="seg"></div></div>
+      <label class="set-row"><span>音樂音量</span><input id="set-music" type="range" min="0" max="100" step="5" aria-label="音樂音量"><output id="set-music-v">100</output></label>
+      <label class="set-row"><span>音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="5" aria-label="音效音量"><output id="set-sfx-v">100</output></label>
+      <div class="set-row"><span>大哥的語音</span><div id="set-voice" class="seg"></div></div>
+      <div class="set-row"><span>畫質</span><div id="set-quality" class="seg"></div></div>
+      <div class="set-row"><span>顯示每秒張數</span><div id="set-fps" class="seg"></div></div>
+      <div id="row-full" class="set-row"><span>全螢幕</span><div id="set-full" class="seg"></div></div>
+      <div class="set-row mouse-only"><span>滑鼠視角</span><div id="set-look" class="seg"></div></div>
+      <div class="set-row mouse-only"><span>滑鼠靈敏度</span><div id="set-sens" class="seg"></div></div>
+      <div class="set-row"><span>重設進度</span><button id="set-reset" class="btn quiet small" type="button">清除等級、貼紙和紀錄</button></div>
+    </div>
+    <p id="set-note" class="hint"></p>
+  </div>
+</section>
+<section id="screen-title" class="screen title" hidden>
+  <div class="title-col">
+    <h1 class="logo" aria-label="清潔隊大哥的分類挑戰">
+      <span class="sticker-text line1" data-text="清潔隊大哥的">清潔隊大哥的</span>
+      <span class="sticker-text line2" data-text="分類挑戰">分類挑戰</span>
+    </h1>
+    <p class="tagline">垃圾車只停一下，你分得完嗎？</p>
+    <nav class="menu" aria-label="主選單">
+      <button id="btn-free" class="btn primary big">自由模式<small>在巷子裡到處走、撿垃圾、進店家</small><small id="free-rank" class="rank-line" hidden></small></button>
+      <div class="menu-row">
+        <button id="btn-start" class="btn">關卡挑戰</button>
+        <button id="btn-spot" class="btn">找碴模式</button>
+        <button id="btn-ask" class="btn">問大哥</button>
+      </div>
+      <div class="menu-row four">
+        <button id="btn-wiki" class="btn quiet" title="每樣東西怎麼丟；數字是你丟對過幾樣">小百科<span id="wiki-count" class="corner">0/63</span></button>
+        <button id="btn-stickers" class="btn quiet" title="玩出某些事會拿到貼紙">貼紙簿<span id="sticker-count" class="corner">0/13</span></button>
+        <button id="btn-howto" class="btn quiet">怎麼玩</button>
+        <button id="btn-settings" class="btn quiet icon" title="設定" aria-label="設定">⚙️</button>
+      </div>
+    </nav>
+  </div>
+  <button id="title-dage" class="title-hot" type="button" aria-label="問清潔隊大哥"><span>問我！</span></button>
+  <aside id="tip-card" class="panel tip-card" aria-label="大哥小叮嚀">
+    <img src="assets/img/dage-tip.jpg" alt="">
+    <div>
+      <b>大哥小叮嚀</b>
+      <p id="tip-text"></p>
+      <p id="tip-src" class="src"></p>
+    </div>
+  </aside>
+  <p class="title-foot">63 樣物品、150 句官方原文，全部收在遊戲裡的<button id="foot-wiki" type="button" class="linkish">小百科</button></p>
+</section>
+
+<!-- 選關 -->
+<section id="screen-levels" class="screen dim" hidden>
+  <div class="sheet panel">
+    <div class="sheet-head">
+      <div><h2 class="display">選一個情境</h2><p class="hint">同一條巷子、七個時間。越後面，垃圾車停得越短。</p></div>
+      <button id="btn-levels-back" class="btn quiet small">回首頁</button>
+    </div>
+    <ol id="level-grid" class="level-grid"></ol>
+    <div id="weak-box" class="weak" hidden>
+      <h3>你最常丟錯的</h3>
+      <ul id="weak-list"></ul>
+      <button id="btn-weak-clear" class="linkish" type="button">清除紀錄</button>
+    </div>
+  </div>
+</section>
+
+<!-- 怎麼玩 -->
+<section id="screen-howto" class="screen dim" hidden>
+  <div class="sheet panel howto">
+    <div class="sheet-head"><h2 class="display">怎麼玩</h2><button id="btn-howto-back" class="btn quiet small">回首頁</button></div>
+    <h3>自由模式</h3>
+    <ol class="steps">
+      <li><b>整條巷子隨你走。</b>WASD 走動、Shift 跑、移動滑鼠轉視角（按 Esc 放開滑鼠；「暫停 → 設定」可以改成按住拖曳）、空白鍵跳。手機是左半邊拖曳走動、右半邊拖曳轉視角。第一次玩，左上角會有四個新手任務，照著做一輪就會了。</li>
+      <li><b>看到發亮的東西就撿。</b>走到旁邊按 E（或滑鼠左鍵），放進袋子。按 Q、滑鼠右鍵或數字鍵換手上要丟的那一樣。</li>
+      <li><b>袋子會升級。</b>丟對東西、完成委託會拿到經驗。志工等級一共五級，袋子從 5 格一路變到 12 格，後面還會跑得更快、垃圾車多停一下。等級會記在這台電腦上。</li>
+      <li><b>進店家接委託。</b>門口有驚嘆號的店可以進去，店長會請你把店裡的垃圾帶走。公園的阿嬤、搬宿舍的學長也需要幫忙。</li>
+      <li><b>垃圾車定時會來。</b>聽到〈給愛麗絲〉就是快到了。車停好後，走到你覺得對的那個投放點（地上的圈圈）旁邊按 E 丟。丟錯可以重丟，但分數比較少。</li>
+      <li><b>不確定就問大哥。</b>走到大哥面前按 T，他不在就變成打電話。問手上的東西，他會照小百科回答並附出處（問過再丟分數少一點）。對話的選項可以用滑鼠、數字鍵或 W／S 選。</li>
+      <li><b>時間會一直走。</b>每一班垃圾車開走，天色就換一個時段，地上也會出現新的垃圾。想結束就按暫停 →「結束今天」。</li>
+    </ol>
+    <h3>關卡挑戰</h3>
+    <ol class="steps">
+      <li><b>垃圾車來了。</b>車停好後開始倒數，時間到就開走，最後 15 秒還追得上。</li>
+      <li><b>拆開來丟。</b>手上的東西如果分成好幾個部分（例如珍奶的杯子、封膜、吸管、珍珠），一個一個丟。</li>
+      <li><b>走過去丟。</b>直接點投放點（或下面的按鈕），角色會自己走過去丟；也可以用方向鍵／WASD 走，到旁邊按空白鍵。數字鍵 1～5 也可以。</li>
+      <li><b>每個部件只能丟一次。</b>丟錯了大哥會說正確做法，附上原文和出處。</li>
+      <li><b>依當地規定的東西不計分。</b>像蛋殼、陶瓷碗，各縣市規定不同，大哥會提醒你查當地公告。</li>
+      <li><b>每一關有自己的狀況。</b>連擊加倍、颱風把垃圾吹滿地要先撿、紅包題、快手加分、丟錯三次車就開走、垃圾車不停下來——選關的卡片上會寫。</li>
+      <li><b>結算看錯題本。</b>每一題都能直接翻開小百科看完整說明，或問大哥。</li>
+    </ol>
+    <h3>小百科與設定</h3>
+    <p>首頁的「小百科」收了全部 63 樣東西：每一樣要拆成哪幾個部分、各自丟哪裡、官方原文和出處，遊戲中按暫停也能翻。打勾的是你丟對過的，驚嘆號是丟錯過還沒補對的；首頁問大哥的「考考我」會先出這些。</p>
+    <p>首頁的齒輪（或「暫停 → 設定」）可以調音樂和音效的音量、關掉大哥的語音、選畫質、顯示每秒張數、開全螢幕、清除進度。畫質選「自動」的話，畫面卡的時候會自己調低解析度。</p>
+    <h3>首頁的問大哥</h3>
+    <p>點首頁的「問大哥」（或直接點畫面上的大哥），可以挑一樣東西問怎麼丟、讓大哥出五題考你、聽大家最常丟錯什麼，或自己打字問。在遊戲裡丟對過的東西會打勾。</p>
+    <h3>五個投放點</h3>
+    <div class="howto-bins" id="howto-bins"></div>
+    <h3>資料來源與限制</h3>
+    <p>題目、答案、做法和引句全部來自
+      <a href="https://b1243006.github.io/garbage-wiki/" target="_blank" rel="noopener">垃圾分類小百科</a>（整理自環境部、各縣市環保局等公開資料）。
+      各縣市規定可能不同，實際丟法請以所在地清潔隊公告為準。畫面上的表情符號圖案是 Twemoji（CC-BY 4.0）。</p>
+    <p>「問大哥」是另外架在 Render 上的聊天機器人：先從垃圾分類 LLM Wiki 挑出相關頁面，再請 AI 只根據那幾頁回答，每一點附出處；
+      Wiki 沒寫的會老實說沒寫。AI 還是可能說錯，請以出處原文為準。</p>
+    <p class="row-actions"><button id="btn-replay-tutorial" class="btn small">重看新手教學</button>
+      <button id="btn-howto-wiki" class="btn quiet small">打開小百科</button>
+      <a id="repo-link" class="btn quiet small" href="#" target="_blank" rel="noopener">GitHub 原始碼</a></p>
+  </div>
+</section>
+
+<!-- 貼紙簿 -->
+<section id="screen-stickers" class="screen dim" hidden>
+  <div class="sheet panel stickers">
+    <div class="sheet-head">
+      <div><h2 class="display">貼紙簿</h2><p class="hint">玩出這些事，大哥就送你一張貼紙。</p></div>
+      <button id="btn-stickers-back" class="btn quiet small">回首頁</button>
+    </div>
+    <ul id="sticker-grid" class="sticker-grid"></ul>
+  </div>
+</section>
+
+<!-- 遊戲中 -->
+<div id="fps" class="fps" hidden></div>
+<div id="hud" hidden>
+  <div id="hud-level" class="panel hud-box">
+    <span id="hud-level-num" class="num display">1</span>
+    <div><div id="hud-level-name" class="strong">平日倒垃圾</div><div id="hud-theme" class="muted">傍晚 6:30</div></div>
+  </div>
+  <div id="hud-timer" class="panel hud-box">
+    <div class="timer-row"><span id="hud-phase">垃圾車停車中</span><span id="hud-time" class="time display">01:00</span></div>
+    <div class="bar"><i id="hud-bar"></i></div>
+    <canvas id="minimap" class="free-only" width="420" height="30" aria-label="小地圖"></canvas>
+  </div>
+  <div id="side" class="free-only">
+    <!-- 新手任務：自己一塊。電腦列出四個目標，手機只顯示現在這一個 -->
+    <div id="guide" class="panel guide" hidden>
+      <div class="guide-head"><b>新手任務</b><span id="guide-step">1/4</span></div>
+      <ol id="guide-list" class="guide-list"></ol>
+      <p class="guide-now"><b id="guide-text">撿起 3 樣垃圾</b><span id="guide-hint"></span></p>
+    </div>
+    <div id="quests" class="panel">
+      <div id="rank" class="rank" title="志工等級：丟對、完成委託會拿到經驗，升級袋子變大">
+        <div class="q-head"><b id="rank-name">Lv.1 新手志工</b><span id="xp-text" class="xp-text">0 / 60</span></div>
+        <i class="xp"><i id="xp-bar"></i></i>
+      </div>
+      <div class="q-head quest-head"><b>委託</b><span id="quest-count" class="count">0 / 9</span></div>
+      <ul id="quest-list"></ul>
+    </div>
+  </div>
+  <div id="hud-right" class="hud-box">
+    <div class="panel score-box"><div id="hud-score" class="score display">0</div><div id="hud-combo" class="muted">答對 0</div></div>
+    <button id="btn-pause" class="icon-btn" title="暫停（Esc）" aria-label="暫停">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+    </button>
+  </div>
+  <div id="hand" class="panel">
+    <div class="hand-head"><span class="muted">手上的垃圾</span><span id="hand-count" class="muted"></span></div>
+    <div class="hand-title"><span id="hand-emoji" class="hand-emoji">🧋</span><span id="hand-name">喝完的珍奶</span></div>
+    <div id="hand-parts" class="chips"></div>
+    <div id="hand-tip" class="tip"></div>
+    <div id="bag-slots" class="bag-slots free-only" aria-label="袋子"></div>
+    <div id="hand-next" class="muted small"></div>
+  </div>
+  <div id="targets"></div>
+  <div id="say" class="panel say">
+    <img id="say-avatar" src="assets/img/dage-ok.jpg" alt="清潔隊大哥">
+    <div>
+      <p id="say-text"></p>
+      <p id="say-quote" class="quote" hidden></p>
+      <p id="say-foot" class="say-foot" hidden><span id="say-src" class="src"></span><span id="say-more" class="say-more"><kbd>B</kbd>看小百科</span></p>
+    </div>
+  </div>
+  <div id="local-card" class="panel" hidden>
+    <img src="assets/img/dage-think.jpg" alt="">
+    <div>
+      <div class="local-tag">各縣市規定不同・不計分</div>
+      <h3 id="local-title"></h3>
+      <p id="local-how"></p>
+      <p id="local-brother" class="brother"></p>
+      <p id="local-note" class="note"></p>
+      <p id="local-quote" class="quote"></p>
+      <p id="local-src" class="src"></p>
+      <button id="local-ok" class="btn primary small">知道了，下一樣（不計分）</button>
+    </div>
+  </div>
+  <div id="prompt" class="panel" hidden><span class="keys"><kbd>E</kbd><kbd class="lk">左鍵</kbd></span><span id="prompt-text"></span></div>
+  <div id="lock-hint" class="lock-hint" hidden>點一下畫面，滑鼠就能直接轉視角（按 Esc 放開滑鼠）</div>
+  <div id="levelup" class="levelup" hidden aria-live="polite">
+    <span class="lv-burst display">升級！</span>
+    <b id="lvup-name" class="display"></b>
+    <span id="lvup-perk"></span>
+  </div>
+  <div id="desk-bar" class="panel hud-box desk-bar" hidden>
+    <b class="display">問清潔隊大哥</b>
+    <span id="desk-score" class="count" hidden></span>
+    <button id="btn-desk-back" class="btn quiet small" type="button">回首頁</button>
+  </div>
+  <div id="picker" class="panel picker" hidden>
+    <div class="picker-head"><b class="display">想問哪一樣？</b><span id="picker-count" class="count"></span></div>
+    <input id="picker-search" type="search" maxlength="20" placeholder="打字找：珍奶、電池、便當盒…" autocomplete="off" aria-label="找東西">
+    <ul id="picker-grid" class="picker-grid"></ul>
+  </div>
+  <div id="free-help" class="panel free-help" hidden>
+    <b>怎麼操作</b>
+    <ul class="keys">
+      <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走動</li><li><kbd>Shift</kbd> 跑</li><li id="help-look">移動滑鼠 轉視角</li>
+      <li><kbd>E</kbd>／滑鼠左鍵 撿、丟、進店、說話</li><li><kbd>Q</kbd>／右鍵 換手上的東西</li><li><kbd>T</kbd> 打給大哥</li><li><kbd>空白鍵</kbd> 跳</li><li><kbd>Esc</kbd> 暫停、放開滑鼠</li>
+    </ul>
+    <ul class="touch">
+      <li>左半邊拖曳：走動（拖遠一點會跑）</li><li>右半邊拖曳：轉視角</li><li>右下角的圓鈕：撿、丟、進店、說話</li>
+    </ul>
+  </div>
+  <div id="dialog" class="panel dialog" hidden>
+    <div id="dlg-face" class="dlg-face"></div>
+    <div class="dlg-main">
+      <div class="dlg-top"><b id="dlg-name"></b><button id="dlg-voice" class="mini" type="button">語音：開</button></div>
+      <div id="dlg-text" class="dlg-text"></div>
+      <p id="dlg-quote" class="quote" hidden></p>
+      <p id="dlg-src" class="src" hidden></p>
+      <a id="dlg-link" class="mini" target="_blank" rel="noopener" hidden></a>
+      <form id="dlg-form" class="dlg-form" hidden>
+        <input id="dlg-input" type="text" maxlength="120" placeholder="例如：便當盒要洗嗎？" autocomplete="off" aria-label="問大哥的問題">
+        <button class="btn primary small" type="submit">問</button>
+      </form>
+      <div id="dlg-choices" class="dlg-choices"></div>
+    </div>
+  </div>
+  <button id="btn-act" class="act-btn free-only" type="button" aria-label="互動"><span id="act-label">撿</span></button>
+  <button id="btn-swap" class="act-btn small free-only" type="button" aria-label="換手上的東西">換</button>
+  <div id="toast"></div>
+</div>
+<div id="joy" hidden><i id="joy-knob"></i></div>
+
+<!-- 找碴模式 -->
+<div id="spot-hud" hidden>
+  <div class="panel hud-box spot-top">
+    <div class="spot-title"><b class="display">找碴模式</b><span class="muted">鄰居放好的垃圾裡，有幾樣放錯了</span></div>
+    <div class="timer-row"><span id="spot-found">找到 0 / 3</span><span id="spot-time" class="time display">00:50</span></div>
+    <div class="bar"><i id="spot-bar"></i></div>
+  </div>
+  <div class="panel spot-side">
+    <ul id="spot-list"></ul>
+    <button id="spot-done" class="btn small">檢查完了</button>
+  </div>
+  <div id="spot-say" class="panel say tip">
+    <img id="spot-avatar" src="assets/img/dage-tip.jpg" alt="清潔隊大哥">
+    <div><p id="spot-text"></p><p id="spot-quote" class="quote"></p><p id="spot-src" class="src"></p></div>
+  </div>
+  <button id="btn-pause2" class="icon-btn spot-pause" title="暫停（Esc）" aria-label="暫停">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+  </button>
+</div>
+
+<!-- 新手教學 -->
+<div id="coach" hidden>
+  <i id="coach-probe" aria-hidden="true" style="position:absolute;left:0;top:0;width:100px;height:1px;visibility:hidden"></i>
+  <div id="coach-hole"></div>
+  <div id="coach-card" class="panel">
+    <img src="assets/img/dage-tip.jpg" alt="">
+    <div>
+      <p id="coach-text"></p>
+      <div class="coach-actions">
+        <span id="coach-step" class="muted">1 / 3</span>
+        <button id="coach-skip" class="linkish" type="button">跳過教學</button>
+        <button id="coach-next" class="btn primary small">下一步</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 結算 -->
+<section id="screen-result" class="screen dim" hidden>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div class="sheet panel result">
+    <div class="result-head">
+      <img id="res-face" src="assets/img/dage-ok.jpg" alt="">
+      <div class="result-main">
+        <h2 id="res-title" class="display">全部丟完了！</h2>
+        <div id="res-stars" class="stars" aria-label="星星"></div>
+        <div class="score-line"><span id="res-score" class="big display">0</span><span id="res-sub" class="muted"></span></div>
+        <p id="res-say" class="res-say"></p>
+      </div>
+      <dl id="res-tiles" class="tiles"></dl>
+    </div>
+    <div id="res-stats" class="muted" hidden></div>
+    <div id="res-new" class="new-stickers" hidden></div>
+    <div id="res-learn" class="res-learn" hidden></div>
+    <h3 id="res-list-title">錯題本</h3>
+    <ol id="res-list" class="mistakes"></ol>
+    <div id="res-local" class="local-list" hidden></div>
+    <div class="res-actions">
+      <button id="res-menu" class="btn quiet">回選單</button>
+      <button id="res-retry" class="btn">再玩一次</button>
+      <button id="res-next" class="btn primary">下一關</button>
+    </div>
+  </div>
+</section>
+
+<!-- 暫停 -->
+<section id="screen-pause" class="screen dim" hidden>
+  <div class="panel pause-card">
+    <h2 class="display">暫停中</h2>
+    <button id="btn-resume" class="btn primary">繼續</button>
+    <button id="btn-pause-wiki" class="btn quiet">小百科</button>
+    <button id="btn-pause-settings" class="btn quiet">設定</button>
+    <button id="btn-quit" class="btn quiet">離開這一關</button>
+  </div>
+</section>
+
+<!-- 問大哥 -->
+<button id="chat-fab" class="panel" title="問清潔隊大哥"><img src="assets/img/dage-tip.jpg" alt=""><span>問大哥</span></button>
+<aside id="chat" class="panel" hidden aria-label="問清潔隊大哥">
+  <div class="chat-head">
+    <img src="assets/img/dage-ok.jpg" alt="">
+    <div><b>問清潔隊大哥</b><div id="chat-status" class="chat-status">大哥在線上</div></div>
+    <button id="chat-close" class="icon-btn" title="關閉" aria-label="關閉">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+  </div>
+  <div id="chat-log" class="chat-log"></div>
+  <div id="chat-chips" class="chat-chips">
+    <button type="button">珍奶要怎麼丟？</button>
+    <button type="button">蛋殼是廚餘嗎？</button>
+    <button type="button">行動電源可以丟垃圾車嗎？</button>
+    <button type="button">丟錯會被罰多少？</button>
+  </div>
+  <form id="chat-form" class="chat-form">
+    <button id="chat-photo" type="button" class="icon-btn" title="拍照問大哥" aria-label="拍照問大哥">📷</button>
+    <input id="chat-file" type="file" accept="image/*" capture="environment" hidden>
+    <input id="chat-input" type="text" maxlength="200" placeholder="例如：便當盒要洗嗎？" autocomplete="off" aria-label="問題">
+    <button id="chat-send" class="btn primary small" type="submit">問</button>
+  </form>
+  <p class="chat-note">回答只根據垃圾分類小百科和 LLM Wiki，可能有錯，實際以當地清潔隊公告為準。照片只用來辨識，不會保存。</p>
+</aside>
+
+<div id="wipe" aria-hidden="true"><i></i><i></i></div>
+
+<script>
+// 程式檔載不下來（網路斷了、檔案沒放齊）時，不要一直停在「發動中」
+function bootFailed(text) {
+  if (window.__ready || !document.getElementById("error").hidden) return;
+  document.getElementById("loading").hidden = true;
+  document.getElementById("error").hidden = false;
+  document.getElementById("error-text").textContent = text;
+}
+setTimeout(function () { bootFailed("載入太久了，可能是網路不穩。重新整理再試一次。"); }, 25000);
+</script>
+<script type="module" src="js/main.js" onerror="bootFailed('遊戲程式沒有載入成功，重新整理再試一次。')"></script>
+</body>
+</html>
